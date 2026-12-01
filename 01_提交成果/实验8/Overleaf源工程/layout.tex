@@ -1,0 +1,20 @@
+\usepackage{report-template}
+\newcommand{\studentname}{许盛凯}
+\newcommand{\studentid}{2024141460445}
+\newcommand{\majorname}{计算机科学与技术}
+\newcommand{\classname}{周二34节}
+\newcommand{\teachingweek}{14}
+\newcommand{\datarec}{数据记录\\和计算}
+\newcommand{\continueddata}{（接上）\\数据记录\\和计算}
+\newcommand{\F}[1]{图\,\ref{fig:#1}}
+\newcounter{labfigure}
+\newcommand{\evfig}[3][\linewidth]{%
+  \par\noindent\begin{minipage}{\linewidth}\centering
+  \includegraphics[width=#1]{assets/#2.pdf}\par
+  \refstepcounter{labfigure}\label{fig:#2}%
+  {\fontsize{9bp}{12bp}\selectfont 图\,\arabic{labfigure}\quad #3\par}
+  \end{minipage}\par\vspace{1.1mm}}
+\newcommand{\headrow}[1]{\noindent\textbf{#1}\par\vspace{.8mm}}
+\newcommand{\TitleTable}[1]{\par\noindent{\centering\fontsize{9.5bp}{12bp}\selectfont\textbf{#1}\par}\vspace{.7mm}}
+\newcommand{\reviewrow}{\templaterow{指导老师\\评\quad 议}{45}{\vspace*{30mm}\par\noindent 成绩评定：\hspace{22mm}指导教师签名：\par}}
+

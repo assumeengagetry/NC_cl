@@ -1,0 +1,157 @@
+% Experiment 8. Source screenshots were captured in Cisco Packet Tracer 9.0.1.
+\startreportpage{61.36}\templateheading
+\templatefourrow{12.965}{课程名称}{计算机网络课程设计}{实验课时}{}
+\templatefourrow{13.688}{实验项目}{实验8\quad NAT 地址转换}{实验时间}{2026.12.02}
+\templaterow{实验目的}{25}{在相同的路由条件下，比较静态 NAT、动态 NAT 和 PAT 的地址分配。用 Ping、Router0 的转换表和同一次 ICMP 通信的进出报文，检验请求与应答的地址变化。}
+\templaterow{实验环境}{22}{macOS，Cisco Packet Tracer 9.0.1。两台 Router-PT、一台 2960-24TT 和三台 PC-PT。课序号 06，指导教师陈黎。}
+\templaterow{\experimentlabel}{113}{%
+\headrow{任务一\quad 搭建拓扑}
+PC0 和 PC1 通过直通线接 Switch0 的 Fa0/1、Fa0/2。交换机 Fa0/3 通过直通线接 Router0 的 Fa0/0。两台路由器使用 Serial2/0 对接，Serial DCE 线先接 Router0。Router1 的 Fa0/0 通过交叉线接 PC2。
+\evfig{base-topology}{Packet Tracer 中的完整拓扑与链路状态}
+\headrow{操作顺序}
+先验证网关与外网路径。随后在 Router0 依次配置两组静态映射、单地址动态池和单地址 PAT。每次切换前等待本轮 Ping 结束，检查并清除动态项。动态 NAT 的两轮只交换主机发起测试的顺序。}
+
+\reportpage{\datarec}{%
+\headrow{任务一\quad 地址与默认网关}
+三台 PC 均在 Desktop 的 IP Configuration 中选择 Static。掩码统一为 255.255.255.0。各主机将本地网段的路由器以太网口设为网关。
+\TitleTable{表 1\quad 设备地址与默认网关}
+{\small\noindent\begin{tabularx}{\linewidth}{@{}l l X l@{}}\hline
+设备 & 接口 & IPv4 地址 & 默认网关\\\hline
+PC0 & FastEthernet0 & 192.168.1.2 & 192.168.1.1\\
+PC1 & FastEthernet0 & 192.168.1.3 & 192.168.1.1\\
+PC2 & FastEthernet0 & 211.211.211.2 & 211.211.211.1\\
+Router0 & FastEthernet0/0 & 192.168.1.1 & ---\\
+Router0 & Serial2/0 & 200.1.1.1 & ---\\
+Router1 & FastEthernet0/0 & 211.211.211.1 & ---\\
+Router1 & Serial2/0 & 200.1.1.2 & ---\\\hline
+\end{tabularx}\par}
+\evfig[102mm]{base-PC0-ip}{PC0 的 IPv4 地址、掩码与网关}
+\evfig[102mm]{base-PC1-ip}{PC1 的 IPv4 地址、掩码与网关}
+\evfig[102mm]{base-PC2-ip}{PC2 的 IPv4 地址、掩码与网关}
+图中保留同一窗口的标题及对应字段。PC 命令图保留设备名和一条命令的连续输出，PDU 图保留方向标签、IPv4 地址与 ICMP 字段。分隔线表示原窗口中间省略的区域。
+}
+
+\reportpage{\continueddata}{%
+\headrow{任务一\quad 三台主机到各自网关}
+分别打开 Desktop → Command Prompt，向表 1 中的本机网关各发送四个请求。三台主机都收到四个回应。
+\evfig[88mm]{base-PC0-gw}{PC0 访问内部网关 192.168.1.1}
+\evfig[88mm]{base-PC1-gw}{PC1 访问内部网关 192.168.1.1}
+\evfig[88mm]{base-PC2-gw}{PC2 访问外部网关 211.211.211.1}
+}
+
+\reportpage{\continueddata}{%
+\headrow{任务一\quad 接口状态与路由表}
+在两台路由器的 CLI 中先设置接口地址，执行 \code{no shutdown}，再查看接口摘要与路由表。两端的 FastEthernet0/0 和 Serial2/0 均为 up/up。
+\evfig[110mm]{base-Router0-routes}{Router0 的接口状态、直连网段与默认路由}
+\evfig[110mm]{base-Router1-routes}{Router1 的接口状态与两条直连路由}
+\qa{思考题 2\quad 两台路由器的路由分别承担什么作用？}{%
+\F{base-Router0-routes} 的 S* 把 Router0 未具体匹配的流量交给 200.1.1.2，因此发往 PC2 的请求能走串口。\F{base-Router1-routes} 中只有两个直连网段。Router1 在以太网侧转发给 PC2，并经串口把目的为 200.1.1.3 或 200.1.1.4 的回应送回 Router0。其表中没有到 192.168.1.0/24 的路由，也没有默认路由。}
+}
+
+\reportpage{\continueddata}{%
+\headrow{任务一\quad 从 Router0 验证串口与外部主机}
+\evfig{base-router-pings}{Router0 依次测试串口对端和外部 PC，两次各收到 5 个回应}
+\evfig{base-dce}{Router0 的 Serial2/0 控制器与 DCE 时钟}
+\qa{思考题 1\quad 串口未正常工作时，应按什么顺序检查？}{先确认两端使用串口模块，连线插在所配置的 Serial2/0，DCE 端有时钟。再查两个接口是否已启用、封装是否一致，以及地址和掩码是否属于同一子网。若接口显示 administratively down，先执行 \code{no shutdown}。物理状态为 up 而协议为 down 时，再核对时钟和封装。}
+\F{base-dce} 显示 Router0 是 DCE V.35，时钟为 64000。两端的串口在\F{base-Router0-routes}、\F{base-Router1-routes} 中均为 up/up。\F{base-router-pings} 还验证了 200.1.1.2 和 211.211.211.2 都可达。此处 Ping 的发起设备是 Router0。
+}
+
+\reportpage{\datarec}{%
+\headrow{任务二\quad 静态 NAT 的配置与转换表}
+在 Router0 的 Fa0/0 配置 \code{ip nat inside}，在 Serial2/0 配置 \code{ip nat outside}。用两条 \code{ip nat inside source static} 命令建立固定映射。
+\evfig{static-config}{Router0 的 NAT 接口角色与两条静态映射}
+\evfig{static-before}{两台内部 PC 测试前的转换表}
+\evfig{static-after}{两台内部 PC 测试后的转换表，保留四列地址}
+\qa{思考题 4\quad 测试前后有何变化？四个地址字段如何对应？}{%
+\F{static-before} 有两条永久映射。\F{static-after} 仍有这两条映射，另有八条 ICMP 项。PC0、PC1 的 Inside local 分别为 192.168.1.2、192.168.1.3，Inside global 分别为 200.1.1.3、200.1.1.4。两台 PC 访问的外部主机相同，其 Outside local 与 Outside global 均为 211.211.211.2。静态行的外部两栏显示横线，ICMP 行补全了此次通信的对端。}
+}
+
+\reportpage{\continueddata}{%
+\headrow{任务二\quad 内部主机访问 PC2}
+PC0、PC1 分别执行 \code{ping 211.211.211.2}。PC2 对两组请求都返回四个应答。把命令结果与\F{static-after} 对照，PC0 使用 200.1.1.3，PC1 使用 200.1.1.4。
+\evfig[103mm]{static-PC0}{静态 NAT 下 PC0 到 PC2 的完整 Ping}
+\evfig[103mm]{static-PC1}{静态 NAT 下 PC1 到 PC2 的完整 Ping}
+随后切到 Simulation，将 Event List Filters 设为 ICMP，从 PC0 再次发起 Ping。逐步推进事件，并打开请求、应答各自抵达 Router0 的那一行。在同一事件内分别读取 Inbound PDU Details 和 Outbound PDU Details。}
+
+\reportpage{\continueddata}{%
+\headrow{任务二\quad 同一个 Echo Request 在 Router0 的入口与出口}
+\evfig{static-pdu-req-in}{请求进入 Router0 的 Fa0/0，源地址为 192.168.1.2}
+\evfig{static-pdu-req-out}{请求离开 Router0 的 Serial2/0，源地址为 200.1.1.3}
+内侧抓到的 IPv4 源地址是 PC0 的接口地址。外侧报文的目的地址仍为 PC2，源地址已换成该主机固定使用的 Inside global。两图中 ICMP Type 都是 0x08，Echo 标识均为 0x0006，序号均为 17。
+\TitleTable{表 2\quad 同一次通信的 IPv4 源地址和目的地址}
+{\small\noindent\begin{tabularx}{\linewidth}{@{}l X X@{}}\hline
+观察点 & 源 IPv4 地址 & 目的 IPv4 地址\\\hline
+请求，Fa0/0 入 & 192.168.1.2 & 211.211.211.2\\
+请求，Serial2/0 出 & 200.1.1.3 & 211.211.211.2\\
+应答，Serial2/0 入 & 211.211.211.2 & 200.1.1.3\\
+应答，Fa0/0 出 & 211.211.211.2 & 192.168.1.2\\\hline
+\end{tabularx}\par}
+}
+
+\reportpage{\continueddata}{%
+\headrow{任务二\quad 同一个 Echo Reply 在 Router0 的入口与出口}
+\evfig{static-pdu-rep-in}{应答由串口进入 Router0，目的地址为 200.1.1.3}
+\evfig{static-pdu-rep-out}{应答发往内部局域网，目的地址恢复为 192.168.1.2}
+\qa{思考题 3\quad 请求和应答经过 Router0 时，哪一端的地址变化？}{%
+请求从内向外转发时，Router0 把源地址由 192.168.1.2 改为 200.1.1.3，目的地址 211.211.211.2 保留。应答从外向内转发时，源地址仍为 211.211.211.2，目的地址由 200.1.1.3 还原为 192.168.1.2。四个观察点见表 2 和\F{static-pdu-req-in}至\F{static-pdu-rep-out}。}
+应答的 ICMP Type 为 0x00，Echo 标识和序号与请求相同。记录这四个视图后继续推进仿真，直至 PC0 的本轮 Ping 收到四个回应，再切回 Realtime。
+}
+
+\reportpage{\datarec}{%
+\headrow{任务三\quad 单地址动态 NAT 与两轮测试的起点}
+等待静态测试结束，清除临时项，再逐条移除静态映射。ACL 1 用通配符 0.0.0.255 匹配 192.168.1.0/24。地址池 scu 的起止地址均为 200.1.1.3，规则使用 \code{ip nat inside source list 1 pool scu}。
+\evfig[114mm]{dynamic-config}{移除两条静态映射，检查空表，配置 ACL、地址池和动态规则}
+\evfig[108mm]{dynamic-r1-free}{第一轮起点，动态项为 0，池中 1 个地址，已分配 0}
+\evfig[108mm]{dynamic-r2-free}{第二轮起点，清除第一轮映射后已分配数再次为 0}
+\F{dynamic-r2-free} 中的池 misses 仍为 4。它是累计计数，清理是否完成应看当前转换项数和 allocated。}
+
+\reportpage{\continueddata}{%
+\headrow{任务三\quad 第一轮，PC0 先发，PC1 后发}
+\evfig[91mm]{dynamic-r1-PC0}{第一轮 PC0 先访问 PC2，4 发 4 收}
+\evfig[91mm]{dynamic-r1-PC1}{第一轮 PC1 随后访问 PC2，4 发 0 收}
+\evfig[111mm]{dynamic-r1-second-stats}{PC1 测试期间，转换表只有 PC0，地址池占用 1/1}
+PC1 发起时，PC0 的 192.168.1.2 仍对应 200.1.1.3。此时池的分配失败计数为 1。PC1 的命令结束后，四个请求均超时。}
+
+\reportpage{\continueddata}{%
+\headrow{任务三\quad 第二轮，PC1 先发，PC0 后发}
+\evfig[91mm]{dynamic-r2-PC1}{第二轮 PC1 先访问 PC2，4 发 4 收}
+\evfig[91mm]{dynamic-r2-PC0}{第二轮 PC0 随后访问 PC2，4 发 0 收}
+\evfig[111mm]{dynamic-r2-second-stats}{PC0 测试期间，转换表只有 PC1，地址池占用 1/1}
+本轮发起顺序交换后，192.168.1.3 占用 200.1.1.3。PC0 测试期间，池的累计分配失败计数从 4 增至 5，转换表中没有 PC0 的条目。}
+
+\reportpage{\continueddata}{%
+\headrow{任务三\quad 先发主机占用地址时的两次快照}
+\evfig[110mm]{dynamic-r1-first-stats}{第一轮仅 PC0 已发起，唯一池地址已分配给 192.168.1.2}
+\evfig[110mm]{dynamic-r2-first-stats}{第二轮仅 PC1 已发起，唯一池地址已分配给 192.168.1.3}
+\qa{思考题 5\quad 为什么交换先后顺序会交换成败？}{%
+第一轮只有 PC0 通，第二轮只有 PC1 通。以上两图记录第一台主机先占满池的状态。\F{dynamic-r1-second-stats} 和\F{dynamic-r2-second-stats} 显示第二台发起时 allocated 仍为 1/1。没有 overload 时，另一内部地址须另获一个池地址才能建立映射。第二台发起后的 misses 增加，其 Ping 四次超时。}
+\qa{思考题 6\quad 两台主机同时访问至少需要多少个池地址？}{至少两个可用的 Inside global 地址。先发主机产生了多条 ICMP 记录，却只占一个池地址。同一时段内，第二个内部地址还需要一个独立可分配的地址。}
+}
+
+\reportpage{\datarec}{%
+\headrow{任务四\quad 开启 PAT 并观察重叠的转换项}
+两轮动态 NAT 测试结束后，清除动态项，核对空表和已分配数为 0，再移除原绑定规则，在同一 ACL 和池上启用 overload。
+\evfig[107mm]{pat-config}{清空动态项、核对池状态，然后把动态规则切换为 overload}
+\evfig{pat-together}{同轮两台主机的有效 ICMP 转换项，Inside global 均为 200.1.1.3}
+\evfig[110mm]{pat-stats}{紧接转换表读取的统计，8 条扩展项共用池中的 1 个地址}
+\F{pat-together} 取表时有 7 条记录，紧接着的\F{pat-stats} 已有 8 条。两次读取之间 Ping 仍在产生请求。}
+
+\reportpage{\continueddata}{%
+\headrow{任务四\quad 两台主机在同一轮测试中访问 PC2}
+\evfig[95mm]{pat-PC0}{PAT 复测时 PC0 到 PC2 的完整 Ping}
+\evfig[95mm]{pat-PC1}{PAT 复测时 PC1 到 PC2 的完整 Ping}
+\qa{思考题 7\quad 两台 PC 分别用了哪个 Inside global？}{%
+PC0 与 PC1 都使用 200.1.1.3。\F{pat-together} 同时列有 192.168.1.2 和 192.168.1.3，\F{pat-PC0} 和\F{pat-PC1} 各收到四个回应。任务三相同的单地址池只允许先发主机占用。本轮启用 overload 后，两台主机的有效映射在时间上发生重叠。}
+}
+
+\startreportpage{25.4}
+\templaterow{结\quad 论}{77}{%
+\qa{思考题 8\quad ICMP 表项中冒号后的数值起什么作用？}{%
+对 Echo 流量，冒号后的数值是用于转换的 ICMP 查询标识符（Identifier）。\F{pat-together} 中两台主机都使用本地标识 5。Router0 将 PC0 的 \code{192.168.1.2:5} 映射到 \code{200.1.1.3:5}，将 PC1 的 \code{192.168.1.3:5} 映射到 \code{200.1.1.3:1024}。返回的 ICMP 应答以公网目的地址和对应标识匹配现有表项。Router0 恢复内部目的地址及本地标识，再转发给相应主机。}
+Echo 首部另有 Sequence Number，用于给请求编号并配对应答。两个字段可在\F{static-pdu-req-in} 中分别读到。协议依据见 \href{https://www.rfc-editor.org/rfc/rfc792}{RFC 792（Echo）}和 \href{https://www.rfc-editor.org/rfc/rfc3022}{RFC 3022（NAPT）}。本次两组静态映射使用两个外部地址。单地址动态池只能由一台主机占用，开启 PAT 后两台同时可达。}
+\templaterow{小\quad 结}{102.59}{%
+\headrow{重新打开工程后的首包超时}
+\evfig[83mm]{pat-cold-PC0}{重新打开 PAT 工程后，PC0 首次测试 4 发 3 收}
+首次请求超时后，PC0 连续收到三个应答。确认规则仍有 overload，链路已通，清除动态项后用相同配置重测，两台 PC 均为 4 发 4 收，见\F{pat-PC0}、\F{pat-PC1}。现有记录可确认这是一次起始阶段的丢包，未记录该帧的逐跳事件，具体原因无法判定。}
+\reviewrow
+
