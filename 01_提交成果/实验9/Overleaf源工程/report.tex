@@ -1,0 +1,141 @@
+% 源图来自 2026-12-10 Packet Tracer 实测。图题由 layout.tex 顺序编号。
+\startreportpage{61.36}\templateheading
+\templatefourrow{12.965}{课程名称}{计算机网络课程设计}{实验课时}{}
+\templatefourrow{13.688}{实验项目}{实验9\quad OSPF 路由协议分析}{实验时间}{2026.12.10}
+\templaterow{实验目的}{25}{搭建单区域 OSPFv2 网络，比较启用协议前后的主机连通性。结合 Hello 报文、邻居状态和路由表，判断路由器如何发现邻居、建立邻接并学到远端路由。}
+\templaterow{实验环境}{22}{macOS，Cisco Packet Tracer 9.0.1。三台 1841 路由器、两台 2950-24 交换机、四台 PC-PT。课序号 06，指导教师陈黎。}
+\templaterow{\experimentlabel}{113}{%
+\headrow{任务一\quad 搭建两个局域网和两段互联链路}
+如\F{topology} 所示，Router0、Router1、Router2 简记为 R0、R1、R2。R0 的 Fa0/1 接 R1 的 Fa0/0，R1 的 Fa0/1 接 R2 的 Fa0/0，均用交叉线。两侧主机和路由器用直通线接入各自的交换机。
+\evfig{topology}{Packet Tracer 逻辑拓扑与链路状态}
+\headrow{对照方法}
+先只配地址，记录两段互联测试、PC0 的两次 Ping 和 R0 路由表。保持接线、地址与网关不变，只增加区域 0 的 OSPF 配置。待邻接稳定后复测，再跟踪 R1 发往 R0 的 Hello。}
+
+\reportpage{\datarec}{%
+\headrow{任务一\quad 主机地址和网关选择}
+所有接口均使用 255.255.255.0 掩码。表 1 按链路列出地址，最后一列为主机的默认网关。路由器不配置静态或默认路由。
+\TitleTable{表 1\quad 四个 /24 网段的 IPv4 编址}
+{\fontsize{9.5bp}{13bp}\selectfont\noindent\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llll@{}}\hline
+设备 & 接口 & IPv4 地址 & 默认网关 \\\hline
+PC0 & Fa0 & 192.168.1.2 & 192.168.1.1 \\
+PC1 & Fa0 & 192.168.1.3 & 192.168.1.1 \\
+R0 & Fa0/0 & 192.168.1.1 & --- \\\hline
+R0 & Fa0/1 & 192.168.2.1 & --- \\
+R1 & Fa0/0 & 192.168.2.2 & --- \\\hline
+R1 & Fa0/1 & 192.168.3.1 & --- \\
+R2 & Fa0/0 & 192.168.3.2 & --- \\\hline
+R2 & Fa0/1 & 192.168.4.1 & --- \\
+PC2 & Fa0 & 192.168.4.2 & 192.168.4.1 \\
+PC3 & Fa0 & 192.168.4.3 & 192.168.4.1 \\\hline
+\end{tabular*}\par}
+\headrow{在 Desktop 的 IP Configuration 中选择 Static}
+\F{pc0-addr} 至\F{pc3-addr} 保留主机名和设置区。左侧两台主机使用 R0 的 Fa0/0，右侧两台主机使用 R2 的 Fa0/1。
+\pair{pc0-addr}{PC0 的静态配置}{pc1-addr}{PC1 的静态配置}
+\pair{pc2-addr}{PC2 的静态配置}{pc3-addr}{PC3 的静态配置}
+\qa{思考题 1\quad PC0 发往 PC1 和 PC2 的报文分别交给谁？}{PC0 用 /24 掩码分别计算本机和目的地址的网络号。PC1 与本机同属 192.168.1.0/24，PC0 通过 ARP 查询 PC1 的 MAC 地址，直接发给 PC1。PC2 属于 192.168.4.0/24，PC0 查询网关 192.168.1.1 的 MAC 地址，将帧交给 R0。此时 IP 目的地址仍为 192.168.4.2。}}
+
+\reportpage{\continueddata}{%
+\headrow{任务一\quad 启用接口，逐段检查直连通信}
+在每个 FastEthernet 接口下配置表 1 的地址与掩码，执行 \code{no shutdown}。\F{base-r0} 至\F{base-r2} 中，六个接线接口的 Status 和 Protocol 均为 up。未使用的 Vlan1 保持关闭。
+\evfig[115mm]{base-r0}{R0 到 R1 的 Fa0/0 测试与 R0 接口状态}
+\evfig[115mm]{base-r1}{R1 到 R2 的 Fa0/0 测试与 R1 接口状态}
+\evfig[115mm]{base-r2}{R2 的互联接口和局域网接口}
+两段首次测试均为 4/5，首个响应位置显示句点。确认接口正常后，在原配置上重复相同命令，两段都收到 5 个应答。该现象符合首次解析下一跳 MAC 地址时的短暂等待，仅凭 Ping 无法确认首包丢失的原因。}
+
+\reportpage{\continueddata}{%
+\headrow{任务一\quad 比较同网段与跨网段的交付结果}
+\F{base-pc0} 保留 PC0 的两条命令和完整输出。目标为 PC1 时收到 4 个 Echo Reply。目标改为 PC2 时，四次提示均来自网关 192.168.1.1，PC2 的有效应答数为 0。
+\evfig[92mm]{base-pc0}{PC0 到 PC1 和 PC2 的基线测试}
+\evfig[116mm]{baseline-route}{启用 OSPF 前 R0 的完整 IPv4 路由表}
+\qa{思考题 2\quad 为什么只有同网段测试成功？}{PC0 到 PC1 只经 Switch0。到 PC2 时，R0 必须为 192.168.4.2 查找路由。\F{baseline-route} 只有 192.168.1.0/24 和 192.168.2.0/24 两条 C 直连路由，且没有默认路由。两条前缀均不匹配，R0 返回目标主机不可达，故\F{base-pc0} 中的丢包率为 100\%。}}
+
+\reportpage{\datarec}{%
+\headrow{任务二\quad 启用单区域 OSPFv2}
+三台路由器均执行 \code{router ospf 1}。地址配置使用掩码 255.255.255.0，\code{network} 使用其反掩码 0.0.0.255，匹配前三个字节相同的本机接口。\F{ospf-config-r0} 至\F{ospf-config-r2} 覆盖全部六个接口，包含两端接入主机的网段。
+\evfig[104mm]{ospf-config-r0}{R0 将左侧局域网及第一段互联接口纳入区域 0}
+\evfig[104mm]{ospf-config-r1}{R1 将两段互联接口纳入区域 0}
+\evfig[104mm]{ospf-config-r2}{R2 将第二段互联接口及右侧局域网纳入区域 0}
+\headrow{确认自动选取的 Router ID}
+未手工指定 Router ID，也未配置环回接口。执行 \code{end} 后读取 \code{show ip ospf} 的首行。\F{id-r0} 至\F{id-r2} 的 ID 依次是 192.168.2.1、192.168.3.1 和 192.168.4.1，均与进程启动时本机两接口中较大的地址一致。
+\evfig[87mm]{id-r0}{R0 的 OSPF 进程与 Router ID}
+\evfig[87mm]{id-r1}{R1 的 OSPF 进程与 Router ID}
+\evfig[87mm]{id-r2}{R2 的 OSPF 进程与 Router ID}
+R1 的 Router ID 虽与 Fa0/1 地址相同，但它在两条链路上都标识同一台路由器。相邻设备看到的源接口地址则取决于使用的链路。}
+
+\reportpage{\continueddata}{%
+\headrow{任务二\quad 从邻居发现到完整邻接}
+首次在 R1 查看邻居表时，左侧邻居已为 FULL，右侧邻居 192.168.4.1 仍为 EXSTART（\F{early}）。此时双方正协商数据库描述报文的交换参数，尚不能据此认定邻接已经建立。保持配置不变，等待后重新查询。
+\evfig{early}{R1 首次查询时右侧邻居处于 EXSTART}
+\headrow{稳定后的三台路由器邻居表}
+\evfig{neighbor-r0}{R0 在 Fa0/1 上与 R1 建立邻接}
+\evfig{neighbor-r1}{R1 两侧邻居均已达到 FULL}
+\evfig{neighbor-r2}{R2 在 Fa0/0 上与 R1 建立邻接}
+\F{neighbor-r0} 至\F{neighbor-r2} 中的 State 由邻接状态及对端在该链路上的角色组成。R1 在左侧链路为 DR，在右侧为 BDR，因而 R0 和 R2 分别显示 FULL/DR、FULL/BDR。两行的 Neighbor ID 相同，Address 分别为 192.168.2.2 和 192.168.3.1。
+\qa{思考题 3\quad 谁和谁形成邻接？为什么 R0、R2 无需直接邻接？}{R0 只与 R1 邻接，R2 也只与 R1 邻接。\F{neighbor-r1} 的两行分别对应 R0 和 R2。R0 与 R2 不共享二层链路，不能直接通过本实验的 Hello 发现对方。R1 在区域内转发链路状态通告，各路由器根据同步后的链路状态数据库独立计算最短路径，因此两端仍可经 R1 转发数据。}}
+
+\reportpage{\continueddata}{%
+\headrow{任务二\quad 核对两个方向的路由}
+与\F{baseline-route} 对照，\F{route-r0} 中 R0 新增两条区域内路由，均标记为 O。到 192.168.4.0/24 的条目中，方括号内的 110 是管理距离，3 是 OSPF 路径开销。\F{route-r2} 给出了应答返回左侧所需的路由。
+\evfig{route-r0}{R0 学到右侧主机网段，下一跳为 192.168.2.2}
+\evfig{route-r2}{R2 学到左侧主机网段，下一跳为 192.168.3.1}
+\TitleTable{表 2\quad 对端局域网的转发依据}
+{\small\noindent\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llll@{}}\hline
+查表设备 & 匹配的前缀 & 下一跳 & 出接口 \\\hline
+R0 & 192.168.4.0/24 & 192.168.2.2 & Fa0/1 \\
+R2 & 192.168.1.0/24 & 192.168.3.1 & Fa0/0 \\\hline
+\end{tabular*}\par}
+\qa{思考题 4\quad PC0 到 PC2 的请求和应答各经过哪些路由器？}{请求依次经过 R0、R1、R2。R0 以 192.168.4.2 查表，经 Fa0/1 发给 R1 的 192.168.2.2，R2 在直连网段交给 PC2。应答依次经过 R2、R1、R0。R2 以 192.168.1.2 查表，经 Fa0/0 发给 R1 的 192.168.3.1，最后由 R0 交给 PC0。两端均须具备到对方网段的路由。}}
+
+\reportpage{\continueddata}{%
+\headrow{任务二\quad PC0 再次测试到 PC2 的路径}
+确认两端都有到对方局域网的路由后，先在 PC0 上重复基线中的 \code{ping 192.168.4.2}。两次测试使用同一目标和相同的请求长度。
+\evfig[101mm]{pc2-first}{PC0 到 PC2 的首次跨网段测试}
+\evfig[101mm]{pc2-ok}{PC0 到 PC2 的复测，4 发 4 收}
+\headrow{两种失败现象的区别}
+\F{base-pc0} 中四次都由网关返回目标主机不可达。\F{pc2-first} 中只有第一条请求超时，随后的三条均由 192.168.4.2 应答，说明此时双向路径已可用。
+\par 对照\F{neighbor-r1}、\F{route-r0} 和\F{route-r2}，邻接已稳定，来回方向都有匹配路由，因此保留配置，直接复测。\F{pc2-ok} 显示四次应答均来自 PC2，丢包率从首次的 25\% 降到 0\%，最大往返时间为 1 ms。}
+
+\reportpage{\continueddata}{%
+\headrow{任务二\quad 用第二台远端主机交叉验证}
+将目的地址改为 PC3 的 192.168.4.3。R0 仍匹配 192.168.4.0/24，经 192.168.2.2 转发。最后一跳由 R2 在右侧局域网上交给 PC3。
+\evfig[97mm]{pc3-first}{PC0 到 PC3 的首次跨网段测试}
+\evfig[97mm]{pc3-ok}{PC0 到 PC3 的复测，4 发 4 收}
+\F{pc3-first} 中同样只有首包超时。\F{pc3-ok} 中 4 个应答均来自 192.168.4.3，TTL 为 125，与 PC2 的复测结果一致。首次超时可能与末端地址解析有关，本次没有单独捕获该次 ARP 交换。
+\TitleTable{表 3\quad PC0 的连通性对照（应答数 / 发送数）}
+{\small\noindent\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llll@{}}\hline
+目的主机 & 启用前 & 启用后首次 & 启用后复测 \\\hline
+PC1 & 4/4 & 未测 & 未测 \\
+PC2 & 0/4 & 3/4 & 4/4 \\
+PC3 & 未测 & 3/4 & 4/4 \\\hline
+\end{tabular*}\par}
+由表 3 可见，保持主机配置不变，PC0 到 PC2 的应答数从 0 个增至 4 个。右侧两台主机都能通过 R2 发回应答。}
+
+\reportpage{\datarec}{%
+\headrow{任务三\quad 跟踪 R1 发往 R0 的 OSPF Hello}
+在 Simulation 中勾选 IPv4 的 OSPF 后，事件表未能稳定显示。重新打开已保存的工程，确认可见协议包含 OSPF，收起事件表并单步推进。按拓扑上的信封逐个核对协议，在仿真时钟 00:01:20.512 看到 R1 发出 Hello，下一步 00:01:20.513 在 R0 收到。
+\pair{send}{R1 通过 Fa0/0 发出 Hello}{receive}{R0 在 Fa0/1 收到 R1 的 Hello}
+\F{receive} 顶部的 Source 为 Router1，At Device 为 Router0。两端事件中源 MAC 均为 0030.A33C.1001。打开 R0 的入站详情，上下滚动查看同一报文的 IPv4 首部和 OSPF 字段。
+\pair{pdu-ip}{入站 IPv4 与 OSPF 首部}{pdu-hello}{同一 Hello 的计时器和邻居字段}
+\F{pdu-ip} 中 TTL 为 1，协议号为 0x59（十进制 89），目的地址为本链路的 OSPF 路由器组播地址 224.0.0.5。\F{pdu-hello} 显示版本 2、类型 1、报文长度 48 字节、Area ID 为 0.0.0.0。Hello 间隔为 10 秒，失效间隔为 40 秒，Neighbor 字段为 R0 的标识 192.168.2.1。}
+
+\reportpage{\continueddata}{%
+\headrow{任务三\quad 把报文与发送接口、接收端邻居表对应}
+\F{interface-r1} 中 R1 的 Fa0/0 工作在区域 0，接口地址为 192.168.2.2/24，进程 1 的 Router ID 为 192.168.3.1。Timer intervals 一行的 Hello 10、Dead 40 和\F{pdu-hello} 的实测字段一致。
+\evfig{interface-r1}{R1 发送接口的 OSPF 参数和邻接信息}
+\evfig{reopen-neighbor}{收到 Hello 后 R0 的邻居表}
+\F{reopen-neighbor} 中唯一一行的 State 为 FULL/DR，Interface 为本地接收口 Fa0/1。Dead Time 此时为 40 秒。\F{neighbor-r0} 中同一邻居的剩余时间为 30 秒。两次读数对应不同查询时刻，配置的失效间隔始终为 40 秒。
+\qa{思考题 5\quad 发送接口地址和 Router ID 分别是什么？}{\F{send} 的出接口为 R1 Fa0/0。\F{pdu-ip} 的 SRC IP 为 192.168.2.2，对应\F{reopen-neighbor} 中的 Address。\F{pdu-hello} 的 ROUTER ID 为 192.168.3.1，对应同一行的 Neighbor ID。前者标明报文由哪个接口发出，后者在 OSPF 域内标识 R1。}
+\qa{思考题 6\quad 邻接稳定后为什么仍发送 Hello？单条 Hello 能证明什么？}{周期性的 Hello 用于维持邻居关系。收到有效 Hello 后，接收方重置邻居失效计时器。若在失效间隔内一直收不到，就会判定邻居失效，触发相应的拓扑更新。单条 Hello 只能证实该方向的控制报文到达。完整邻接要看\F{neighbor-r0} 至\F{neighbor-r2} 的 FULL，路由学习要看\F{route-r0} 和\F{route-r2} 的 O 路由，端到端转发还需结合\F{pc2-ok} 和\F{pc3-ok} 的应答。}}
+
+\startreportpage{25.4}
+\templaterow{结\quad 论}{88}{%
+\headrow{路由变化决定了本次跨网段通信的结果}
+启用 OSPF 前，PC0 能直接联系 PC1，两段路由器互联链路也都通过了复测。R0 的路由表却只覆盖 192.168.1.0/24 和 192.168.2.0/24，无法把请求送至 PC2。
+\par 将六个接口纳入区域 0 后，R0 与 R1、R1 与 R2 分别形成完整邻接。R0 经 192.168.2.2 到达右侧局域网，R2 经 192.168.3.1 返回左侧局域网。主机地址和网关均未更改，PC0 到 PC2、PC3 的复测都收到了全部应答。
+\par 承载 Hello 的 IPv4 首部给出接口地址，OSPF 首部给出路由器标识。用这两个值分别查找 R0 邻居表中的 Address 和 Neighbor ID，可以把一条控制报文准确对应到接收端的一条邻居记录。}
+\templaterow{小\quad 结}{91}{%
+\headrow{检查顺序与复测}
+这次实验中，最有用的对照是同一目的地址的两种失败回显。配置前，网关连续四次返回不可达，查看路由表就能定位缺少的前缀。配置后，首次请求超时，后续应答却来自目的主机。此时先检查双向路由，再原样复测，就能避免把一次超时误判成配置错误。
+\par 观察邻接时也需要留出协议收敛的时间。R1 的右侧邻居一度停在 EXSTART，稍后在相同配置下进入 FULL。对照两次邻居表，比只记录最终状态更能说明发现邻居与同步数据库之间的区别。
+\par 仿真事件表出现异常时，先保存的区域 0 工程保留了接口与协议配置。重开后通过拓扑信封定位 Hello，再用接收端的邻居表核对，确认报文方向和实测字段。}
+\reviewrow

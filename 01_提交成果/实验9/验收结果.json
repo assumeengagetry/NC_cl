@@ -1,0 +1,27 @@
+{
+  "pages": 12,
+  "size_bp": [
+    522,
+    737
+  ],
+  "questions": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "figures": 32,
+  "lossless_crop_checks": 32,
+  "original_screenshots": 38,
+  "compiler": "Tectonic 0.17.0 (XeTeX)",
+  "independent_zip_rebuild_134dpi_identical": 12,
+  "files": {
+    "06_实验9_许盛凯_2024141460445.pdf": "07eacd418fce0a717aa97e29c93fb9fa39e7574ad535de412ab56bd714b0d701",
+    "06_实验9_许盛凯_2024141460445_Overleaf.zip": "2a58be6ad992d8672dfff914397a7ad8a5d3069ff0acaaa1bce7453ac5ba356c",
+    "本地复现/原始截图与输出.zip": "bf01e0582f40a9f406937bed285c148cf25cff59ced71f64489967d3918803c9",
+    "本地复现/PacketTracer/OSPF9-Area0.pkt": "c369b0e1b5c05aba73521880f61c544485a3513cad2901b1b3546472903e16e2",
+    "本地复现/PacketTracer/OSPF9-Base.pkt": "24cfa2750463634e808679553888c714b8c292d1deb631c98394225475cfaf1d"
+  }
+}
