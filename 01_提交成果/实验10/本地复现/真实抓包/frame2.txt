@@ -1,0 +1,22 @@
+Frame 2: Packet, 56 bytes on wire (448 bits), 56 bytes captured (448 bits) on interface en0, id 0
+Ethernet II, Src: 74:08:aa:99:5c:16, Dst: de:a3:41:c1:ab:1c
+    Destination: de:a3:41:c1:ab:1c
+        .... ..1. .... .... .... .... = LG bit: Locally administered address (this is NOT the factory default)
+        .... ...0 .... .... .... .... = IG bit: Individual address (unicast)
+    Source: 74:08:aa:99:5c:16
+        .... ..0. .... .... .... .... = LG bit: Globally unique address (factory default)
+        .... ...0 .... .... .... .... = IG bit: Individual address (unicast)
+    Type: ARP (0x0806)
+    [Stream index: 1]
+    Trailer: 0000000000000000000000000000
+Address Resolution Protocol (reply)
+    Hardware type: Ethernet (1)
+    Protocol type: IPv4 (0x0800)
+    Hardware size: 6
+    Protocol size: 4
+    Opcode: reply (2)
+    Sender MAC address: 74:08:aa:99:5c:16
+    Sender IP address: 10.135.135.254
+    Target MAC address: de:a3:41:c1:ab:1c
+    Target IP address: 10.135.134.107
+

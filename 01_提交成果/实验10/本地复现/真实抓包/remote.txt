@@ -1,0 +1,23 @@
+$ ipconfig getoption en0 domain_name_server
+202.115.39.9
+$ route -n get -ifscope en0 202.115.39.9
+   route to: 202.115.39.9
+destination: default
+       mask: default
+    gateway: 10.135.135.254
+  interface: en0
+      flags: <UP,GATEWAY,DONE,STATIC,PRCLONING,GLOBAL>
+ recvpipe  sendpipe  ssthresh  rtt,msec    rttvar  hopcount      mtu     expire
+       0         0         0         0         0         0      1500         0 
+$ ping -b en0 -c 4 -W 2000 202.115.39.9
+PING 202.115.39.9 (202.115.39.9): 56 data bytes
+64 bytes from 202.115.39.9: icmp_seq=0 ttl=62 time=4.470 ms
+64 bytes from 202.115.39.9: icmp_seq=1 ttl=62 time=4.270 ms
+64 bytes from 202.115.39.9: icmp_seq=2 ttl=62 time=5.871 ms
+64 bytes from 202.115.39.9: icmp_seq=3 ttl=62 time=4.125 ms
+
+--- 202.115.39.9 ping statistics ---
+4 packets transmitted, 4 packets received, 0.0% packet loss
+round-trip min/avg/max/stddev = 4.125/4.684/5.871/0.696 ms
+$ arp -an | grep "(10.135.135.254)"
+? (10.135.135.254) at 74:8:aa:99:5c:16 on en0 ifscope [ethernet]

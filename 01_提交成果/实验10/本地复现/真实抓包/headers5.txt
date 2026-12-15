@@ -1,0 +1,16 @@
+Frame 5: Packet, 98 bytes on wire (784 bits), 98 bytes captured (784 bits) on interface en0, id 0
+Ethernet II, Src: de:a3:41:c1:ab:1c, Dst: 74:08:aa:99:5c:16
+    Destination: 74:08:aa:99:5c:16
+    Source: de:a3:41:c1:ab:1c
+    Type: IPv4 (0x0800)
+Internet Protocol Version 4, Src: 10.135.134.107, Dst: 202.115.39.9
+    Total Length: 84
+    Identification: 0xa7d8 (42968)
+    Time to Live: 64
+    Protocol: ICMP (1)
+    Source Address: 10.135.134.107
+    Destination Address: 202.115.39.9
+Internet Control Message Protocol
+    Type: Echo (ping) request (8)
+    Code: 0
+    Sequence Number (BE): 0 (0x0000)

@@ -1,0 +1,200 @@
+\templaterow{实验目的}{25}{比较同网段首次通信、重复通信和跨网段通信中的 ARP 解析过程。跟踪交换机如何学习 MAC 地址，核对路由器转发前后的帧首部，并通过真实抓包验证主机如何选择下一跳。}
+\templaterow{实验环境}{22}{macOS、Wireshark 和 Cisco Packet Tracer 9.0.1。仿真使用一台 1841 路由器、两台 2950-24 交换机和三台 PC-PT。课序号 06，指导教师陈黎。}
+\templaterow{\experimentlabel}{113}{%
+\headrow{任务一\quad 连接两个局域网并配置网关}
+\evfig[113mm]{topology}{两个局域网经 Router0 互联，五条直通线的链路指示均为绿色}
+\TitleTable{表 1\quad 接线、IPv4 地址和默认网关（掩码均为 255.255.255.0）}
+{\fontsize{9.5bp}{12bp}\selectfont\noindent\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llll@{}}\hline
+设备与接口 & 接入交换机端口 & IPv4 地址 & 默认网关 \\\hline
+PC0 Fa0 & Switch0 Fa0/1 & 192.168.1.1 & 192.168.1.254 \\
+PC1 Fa0 & Switch0 Fa0/2 & 192.168.1.2 & 192.168.1.254 \\
+Router0 Fa0/0 & Switch0 Fa0/3 & 192.168.1.254 & --- \\\hline
+Router0 Fa0/1 & Switch1 Fa0/2 & 192.168.2.254 & --- \\
+PC2 Fa0 & Switch1 Fa0/1 & 192.168.2.1 & 192.168.2.254 \\\hline
+\end{tabular*}\par}}
+
+\reportpage{\datarec}{%
+\headrow{任务一\quad 核对静态地址与接口状态}
+按\F{topology} 的接线，PC0 和 PC1 以 Router0 的 Fa0/0 为网关，PC2 以 Fa0/1 为网关。\F{ip0} 至\F{ip2} 分别保留主机名和静态 IPv4 配置。
+\pair{ip0}{PC0 的地址与网关}{ip1}{PC1 的地址与网关}
+\evfig[59mm]{ip2}{PC2 的地址与网关}
+在 Router0 的两个接口上配置表 1 中的地址，执行 \code{no shutdown}。\F{init-r} 显示两个接口均为 up/up，ARP 表中的两行分别对应这两个接口。两网段均直连，无须添加静态路由。
+\evfig[117mm]{init-r}{Router0 的接口状态与首次查看的 ARP 表}
+\headrow{首次 ping 前检查 Switch0}
+\pair{init-s0}{清除前的三条动态记录}{cleared-s0}{清除后只剩表头}
+\F{init-s0} 中，Fa0/1、Fa0/2、Fa0/3 已分别学到 PC0、PC1、Router0 的 MAC 地址。若保留这些表项，就难以判断交换机何时学到两台主机的地址。执行 \code{clear mac-address-table dynamic} 后，复查结果见\F{cleared-s0}。}
+
+\reportpage{\continueddata}{%
+\headrow{任务一\quad 正式测试前复查四张表}
+查看仿真事件列表时，Packet Tracer 意外退出。重新载入已保存的工程，保持表 1 中的配置不变，待链路恢复后重新查表。任务二以本页四张表为起点。
+\pair{pre-p0}{PC0 的 ARP 缓存}{pre-p1}{PC1 的 ARP 缓存}
+\evfig[118mm]{pre-r}{Router0 的两个本机接口表项}
+\evfig[70mm]{pre-s}{Switch0 重新学到路由器的 MAC 地址}
+\qa{思考题 1\quad 首次 ping 前有哪些记录？初始表是否一定为空？}{%
+两台主机执行 \code{arp -a} 后均显示缓存为空（\F{pre-p0}、\F{pre-p1}），PC0 尚无 PC1 的 192.168.1.2 表项。\F{pre-r} 中，192.168.1.254 和 192.168.2.254 分别对应 0060.4760.0401 和 0060.4760.0402。两行的 Age 栏均显示短横线，记录的是本机接口。\par
+\F{pre-s} 只列出 VLAN 1 的一条动态记录，地址 0060.4760.0401 对应 Fa0/3。与\F{init-s0} 对照可见，初始表未必为空。接口启用后，路由器已有本机地址记录，交换机也能从 ping 之前收到的帧学习源地址。}
+\qa{思考题 2\quad ARP 表和交换机 MAC 地址表如何分工？}{%
+发送设备先确定下一跳，再用其 IPv4 地址查 ARP 表。若没有对应记录，就发送 ARP 请求，获得用于封装帧的目的 MAC 地址。交换机从收到的帧中学习源 MAC 地址与入端口的对应关系，转发时按 VLAN 和目的 MAC 地址查找出端口。例如按\F{pre-s}，发往 Router0 左侧接口的单播帧可以直接从 Fa0/3 转发。}}
+
+
+\reportpage{\continueddata}{%
+\headrow{任务二\quad 首次从 PC0 访问同一网段的 PC1}
+在 Simulation 模式下收起 Event List，点击 Capture/Forward 单步推进，按信封颜色和 PDU 内容区分 ARP 与 ICMP。
+\evfig[114mm]{a-events}{首个回显往返的连续截图（左侧局域网及同屏时钟，逐行从左到右）}
+\F{a-events} 中，绿色 ARP 请求经 Switch0 到达 PC1 和 Router0。PC1 的应答返回 PC0 后，黑色 ICMP 请求才离开 PC0。
+\evfig[80mm]{a-p0}{PC0 首次 ping 的完整输出及通信前后的 ARP 缓存}}
+
+\reportpage{\continueddata}{%
+\headrow{任务二\quad 对照同一次解析中的请求与应答}
+在 PC0、PC1 查看出站 PDU 详情。\F{a-request} 和\F{a-reply} 的以太网源地址栏显示不全，再用 OSI Model 的第 2 层核对完整地址。
+\pair{a-request}{PC0 发出的 ARP 请求}{a-reply}{PC1 发出的 ARP 应答}
+\evfig[63mm]{a-req-osi}{PC0 发出请求时的第 2 层地址}
+\evfig[115mm]{a-rep-osi}{PC1 收到请求（左）与发出应答（右）的帧地址}
+\qa{思考题 3\quad 请求和应答分别由谁发出？帧地址与 ARP 字段有何不同？}{%
+\F{a-request}、\F{a-req-osi} 中，PC0 发出请求，操作码为 1。发送方为 192.168.1.1，硬件地址为 0002.164B.E59B。查询 192.168.1.2 时，其硬件地址尚未知，因此 ARP 目标硬件地址填 0000.0000.0000，帧目的地址则用广播地址 FFFF.FFFF.FFFF。\par
+\F{a-reply}、\F{a-rep-osi} 中，PC1 发回应答，操作码为 2。发送方为 192.168.1.2，硬件地址为 0001.43A0.A09A。目标 IP 为 192.168.1.1，ARP 目标硬件地址和帧目的地址都填 PC0 的 0002.164B.E59B，应答以单播送达。}}
+
+\reportpage{\continueddata}{%
+\headrow{任务二\quad 对照交换机在三次转发中的行为}
+\F{pre-s} 中只有路由器一项。在 Switch0 转发 ARP 请求、应答后各暂停一次，执行 \code{show mac-address-table}。
+\pair{a-learn0}{转发请求后，新增 PC0}{a-learn1}{转发应答后，新增 PC1}
+\F{a-learn0} 新增请求的源地址 0002.164b.e59b，\F{a-learn1} 又新增应答的源地址 0001.43a0.a09a。两次都保留了 Fa0/3 的记录。
+\evfig[115mm]{a-sw-req}{Switch0 处理 ARP 广播，入端口为 Fa0/1，出端口为 Fa0/2、Fa0/3}
+\evfig[115mm]{a-icmp-osi}{Switch0 处理首个实际发出的 Echo Request，仅从 Fa0/2 转出}
+\F{a-sw-req} 与\F{a-icmp-osi} 的入端口相同。前者发往广播地址，后者发往 PC1 的 MAC，此时已能查到\F{a-learn1} 中的 Fa0/2。
+\evfig[71mm]{a-s}{首轮通信结束后的 Switch0 动态 MAC 地址表}
+\F{a-s} 只列出 PC0 和 PC1，未再显示 Fa0/3。}
+
+\reportpage{\continueddata}{%
+\headrow{任务二\quad 比较通信结束后的主机与路由器缓存}
+\evfig[77mm]{a-p1}{PC1 在通信前后两次执行 arp -a 的结果}
+\evfig[117mm]{a-r}{首轮通信结束后 Router0 的 ARP 表}
+\qa{思考题 4\quad 交换机何时学习地址？谁收到了 ICMP？设备缓存如何变化？}{%
+Switch0 从帧的源 MAC 学习，收到请求时学到 PC0 在 Fa0/1，收到应答时学到 PC1 在 Fa0/2（\F{a-learn0}、\F{a-learn1}）。ARP 广播到达 PC1 和 Router0，首个 ICMP 请求只发往 PC1（\F{a-sw-req}、\F{a-icmp-osi}）。\par
+PC0 从应答获得 PC1 的映射（\F{a-p0}）。PC1 从请求学到 192.168.1.1 对应 0002.164b.e59b（\F{a-p1}）。Router0 并非查询目标，未作应答，仍只有两个本机接口项（\F{pre-r}、\F{a-r}）。}
+\headrow{任务三\quad 保留缓存，立即重复同一条 ping 命令}
+确认 PC0 仍有 PC1 的动态项后，保持仿真状态，在 00:01:19.701 开始第二轮。\F{b-p0} 中两次 \code{arp -a} 之间是本轮完整回显。
+\evfig[81mm]{b-p0}{PC0 正式重复测试前后的缓存与本轮 ping 输出}}
+
+\reportpage{\continueddata}{%
+\headrow{任务三\quad 用仿真时钟区分两轮事件}
+\evfig[118mm]{b-events}{重复测试的首次往返与后续回显选帧（左侧局域网及同屏时钟）}
+\F{b-events} 前五幅是重复测试开始时的连续截图，按行从左到右排列。黑色信封经 Switch0 到达 PC1 后原路返回。末次应答到达时间为 00:01:22.723。
+\qa{思考题 5\quad 两轮 ping 的报文类型和先后顺序有何不同？}{%
+首次通信时，PC0 须等 ARP 广播查询和单播应答完成，才能把 ICMP 请求封装成帧发出（\F{a-events}）。重复时，PC0 命中 PC1 的缓存项，直接发出 ICMP 请求，未见针对 PC1 的 ARP 解析。\par
+两轮均发 4 收 4。\F{a-p0} 中首个回显用时 8\,ms，其余为 4\,ms。\F{b-p0} 中四次均为 4\,ms，与第二轮省去地址解析的事件顺序相符。}
+\qa{思考题 6\quad 若 PC0 的缓存有效，而 Switch0 已失去 PC1 的表项呢？}{%
+PC0 仍以 0001.43A0.A09A 为目的 MAC 发送，无须再查 ARP。Switch0 因不知出端口，在本 VLAN 中除入端口外的转发端口泛洪该未知单播帧。PC1 接收，Router0 因 MAC 不匹配而丢弃。PC1 回复后，Switch0 从应答帧重新学到 PC1 在 Fa0/2，后续即可定向转发。}}
+
+\reportpage{\continueddata}{%
+\headrow{任务二、三\quad 逐步核对两轮通信的事件顺序}
+因展开 Event List 时程序退出，未能保存原生列表截图。表 2 依据\F{a-events}、\F{b-events} 中的逐步截图和 PDU 详情整理。表中时间取自同屏仿真时钟，省略两轮共有的时、分前缀 \code{00:01:}。同一毫秒内的事件按单步推进顺序排列。\par
+\TitleTable{表 2\quad 两轮首次回显的 ARP 和 ICMP 事件记录}
+{\fontsize{9.5bp}{12bp}\selectfont\renewcommand{\arraystretch}{1.22}%
+\noindent\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llll@{}}\hline
+首轮（秒） & 重复（秒） & 观察位置 & 事件 \\\hline
+16.674 & --- & PC0 & 广播查询 PC1 的 MAC\\
+16.675 & --- & Switch0 & 将 ARP 请求发往两端口\\
+16.676 & --- & PC1、Router0 & PC1 应答，路由器不应答\\
+16.676 & --- & Switch0 & 将 ARP 应答转向 PC0\\
+16.678 & --- & PC0 & 收到 ARP 应答\\\hline
+16.679 & 19.701 & Switch0 & 转发 ICMP 请求至 PC1\\
+16.679 & 19.703 & PC1 & 收到请求并回复\\
+16.680 & 19.704 & Switch0 & 转发 ICMP 应答至 PC0\\
+16.682 & 19.705 & PC0 & 首次回显完成\\\hline
+\end{tabular*}\par}
+横线表示未观察到相应事件。首轮从 16.674 秒至 16.682 秒用时 8\,ms，重复时从 19.701 秒至 19.705 秒用时 4\,ms，与命令输出一致。
+\evfig[78mm]{a-end}{首轮第 2、3、4 次回显到达 PC0 时的仿真时钟}
+\evfig[60mm]{b-osi}{重复测试中 PC0 收到的 ICMP 回显应答}
+\F{a-end} 显示首轮末次回显与重复测试的起点同为 19.701 秒。结合\F{b-p0} 的命令分界区分两轮。\F{b-osi} 的 ICMP 类型为 0，源 IP 是 192.168.1.2，目的 IP 是 192.168.1.1，帧从 PC1 单播返回 PC0。}
+
+\reportpage{\continueddata}{%
+\headrow{任务四\quad PC0 先解析默认网关}
+PC0 尚未缓存网关的 MAC 地址（\F{b-p0}），Router0 也没有 PC2 的表项（\F{c-pre-r}）。因此保留现有缓存，直接在 PC0 执行 \code{ping 192.168.2.1}，用 Capture/Forward 逐步跟踪。
+\evfig[118mm]{c-pre-r}{跨网段测试前，Router0 的 ARP 表仅含本机接口}
+\evfig{c-events}{跨网段通信的五个仿真时刻（设备与同屏时钟局部）}
+\F{c-events} 从左至右依次为网关收到请求、另发请求、PC2 收到请求、应答回到网关、后续 ICMP 请求到达网关。第二列起已横向滚动画布。
+\pair{c-gw-in}{PC0 查询 192.168.1.254}{c-gw-out}{Fa0/0 向 PC0 单播应答}
+\evfig[116mm]{c-gw-osi}{Router0 在 Fa0/0 收到的广播及发回的单播}
+PC0 根据 /24 掩码判断 PC2 位于另一网段，故\F{c-gw-in} 中的 ARP 目标 IP 是网关 192.168.1.254。\F{c-gw-out} 和\F{c-gw-osi} 显示，网关把 Fa0/0 的 MAC 地址 0060.4760.0401 返回给 PC0。}
+
+\reportpage{\continueddata}{%
+\headrow{任务四\quad Router0 在第二个局域网解析 PC2}
+Router0 收到第一份 Echo Request 后，查到 192.168.2.0/24 由 Fa0/1 直连，但仍缺少 PC2 的硬件地址。\F{c-reason} 中出站第 2 层为空，处理说明明确指出本次仿真在发送 ARP 请求的同时丢弃了该分组。
+\evfig[117mm]{c-reason}{首个 ICMP 请求到达 Router0 时的出站状态及丢弃原因}
+\pair{c-right-req}{Fa0/1 发出的 ARP 请求}{c-right-rep}{PC2 返回的 ARP 应答}
+\pair{c-right-req-osi}{Fa0/1 发出广播帧}{c-right-rep-osi}{Fa0/1 收到单播帧}
+\F{c-right-req} 的发送方 IP 是 192.168.2.254，目标 IP 为 192.168.2.1。左侧的 ARP 广播止于 Router0，右侧的广播由 Fa0/1 重新发起。两次请求的发送方地址和查询目标都发生了变化。\par
+\F{c-right-rep} 中，PC2 以 000A.4143.B839 回答。对照\F{c-right-req-osi} 和\F{c-right-rep-osi}，请求帧的目的地址为 FFFF.FFFF.FFFF，应答帧只发给 Fa0/1 的 0060.4760.0402。}
+
+\reportpage{\continueddata}{%
+\headrow{任务四\quad 跨网段测试结果与两端的表项}
+\evfig[84mm]{c-p0}{PC0 跨网段测试的完整回显及通信后的 ARP 缓存}
+\F{c-p0} 中首个请求超时，其余三次均收到 PC2 的回复，往返时间均为 8\,ms，TTL 均为 127。结合\F{c-reason}，本轮丢失的一个请求发生在 Router0 首次解析 PC2 时。
+\evfig[118mm]{c-r}{Router0 通过两个直连接口分别学习到 PC0 和 PC2}
+\pair{c-s0}{Switch0 通信后的 MAC 表}{c-s1}{Switch1 通信后的 MAC 表}
+\F{c-s0} 中，Fa0/1、Fa0/2 和 Fa0/3 分别对应 PC0、PC1 和左侧网关接口。\F{c-s1} 中，Fa0/1 和 Fa0/2 分别对应 PC2 和右侧网关接口。两台交换机各自只学到所在局域网的源 MAC 地址。
+\qa{思考题 7\quad 跨网段时谁发出查询？PC0 是否获得了 PC2 的 MAC 地址？}{%
+同网段时 PC0 直接查询 PC1。跨网段时，PC0 查询的是 192.168.1.254（\F{c-gw-in}），Router0 的 Fa0/1 再查询 192.168.2.1（\F{c-right-req}）。\par
+\F{c-p0} 中只有 PC1 和默认网关，没有 PC2。PC0 向网关的 0060.4760.0401 发送帧即可。PC2 的 000A.4143.B839 出现在 Router0 的 Fa0/1 表项中（\F{c-r}），供路由器重新封装。}}
+
+\reportpage{\continueddata}{%
+\headrow{任务四\quad 在 Router0 对照同一份成功转发的请求}
+在仿真时刻 00:01:28.727，选中 Router0 上的 ICMP 信封，在同一事件内依次查看 Inbound 和 Outbound PDU Details。\F{c-icmp-in} 和\F{c-icmp-out} 中的 IPv4 标识均为 \code{0x000a}，ICMP 类型为 8、标识为 \code{0x0004}、序号为 10，据此核对两侧为同一份 Echo Request。
+\pair{c-icmp-in}{进入 Router0 的请求}{c-icmp-out}{离开 Router0 的请求}
+详情页的以太网源地址框只显示前半段。切换至同一事件的 OSI Model，\F{c-icmp-osi} 可同时读出两侧的完整 MAC 地址、IP 地址和接口。
+\evfig[119mm]{c-icmp-osi}{同一事件的入站层与出站层（左为 Fa0/0，右为 Fa0/1）}
+\qa{思考题 8\quad 该请求经 Router0 转发时，哪些地址发生了变化？}{%
+按\F{c-icmp-osi}，入站以太网帧的发送方是 PC0（0002.164B.E59B），接收方为 Fa0/0（0060.4760.0401）。Router0 解除入站帧的封装，查路由后从 Fa0/1 发出新帧。新帧的源 MAC 是该出接口的 0060.4760.0402，目的 MAC 是在右侧网段解析出的 PC2 地址 000A.4143.B839。\par
+IPv4 源地址始终为 192.168.1.1，目的地址始终为 192.168.2.1。转发没有改变通信端点。对照\F{c-icmp-in} 和\F{c-icmp-out}，TTL 由 128 减至 127，与分组经过一台路由器相符。}}
+
+\reportpage{\continueddata}{%
+\rightskip=0pt plus 1.3em\relax
+\headrow{任务五\quad 在真实主机上重新解析网关}
+以下截图回显测量时保存的原始日志。\code{arp -an} 的输出只保留网关所在行。\par
+\F{local} 显示本机通过 en0 接入 Wi-Fi，地址为 10.135.134.107。掩码 \code{0xfffff800} 换算为 255.255.248.0，本机与网关 10.135.135.254 同属 10.135.128.0/21。
+\evfig[108mm]{local}{en0 的地址、默认路由和网关缓存}
+用 Wireshark 的 dumpcap 在 en0 开始抓包后，再次查询网关缓存。确认条目存在，只删除 en0 上这一条，随即向网关发送一次 ping。\F{gateway} 中可以看到删除成功、收到应答和缓存恢复的过程。
+\evfig[108mm]{gateway}{删除网关表项、测试网关并复查缓存}
+\evfig{wire-list}{en0 实测的网关 ARP 交互与五组 ICMP 请求和应答}
+\F{wire-list} 中，第 1、2 帧是网关地址解析，第 3、4 帧是网关回显测试，余下八帧是跨网段测试。抓包范围限定为本机与网关之间的 ARP，以及本机与两个测试目标之间的 ICMP。}
+
+\reportpage{\continueddata}{%
+\rightskip=0pt plus 1.3em\relax
+\headrow{任务五\quad 对照网关 ARP 请求与应答}
+在 Wireshark 中以 \code{arp || icmp} 查看报文。展开首部时图形界面意外退出，改用同套工具的 TShark 读取原始抓包，展开以太网、ARP 和 IP 等协议层。下图截取解码输出，保留帧号和地址字段，省略位标志等子项。
+\evfig[112mm]{headers1}{第 1 帧的以太网首部与 ARP 请求}
+\evfig[112mm]{headers2}{第 2 帧的以太网首部与 ARP 应答}
+\qa{思考题 9\quad 网关解析时，两帧的地址字段有何区别？缓存如何变化？}{%
+将\F{headers1} 和\F{headers2} 的地址字段逐项对照，得到表 3。请求的以太网目的地址是广播地址，ARP 首部中待查询的目标硬件地址则全为零。两者位于不同的首部，用途也不同。\par
+\TitleTable{表 3\quad 本机与网关的 ARP 字段对照}
+{\fontsize{9bp}{11bp}\selectfont\noindent\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lll@{}}\hline
+字段 & 第 1 帧（请求） & 第 2 帧（应答）\\\hline
+操作码 & 1 & 2\\
+发送方 IP & 10.135.134.107 & 10.135.135.254\\
+发送方 MAC & de:a3:41:c1:ab:1c & 74:08:aa:99:5c:16\\
+目标 IP & 10.135.135.254 & 10.135.134.107\\
+目标 MAC & 00:00:00:00:00:00 & de:a3:41:c1:ab:1c\\
+以太网目的 MAC & ff:ff:ff:ff:ff:ff & de:a3:41:c1:ab:1c\\\hline
+\end{tabular*}\par}
+请求发出 10.876\,ms 后，网关将应答单播给本机。应答中的目标硬件地址与以太网目的地址均为请求方的 MAC。\par
+\F{gateway} 中，重新生成的网关条目显示 \code{74:8:aa:99:5c:16}。macOS 省去了第二个字节的前导零，补齐后与应答中的发送方硬件地址一致。}}
+
+\reportpage{\continueddata}{%
+\rightskip=0pt plus 1.3em\relax
+\headrow{任务五\quad 核实跨网段分组在第一跳的目的地址}
+\code{dig +short A cs.scu.edu.cn} 返回 198.18.0.113，路由查询显示该地址走 utun4。为保留现有隧道设置，改用 DHCP 下发的网段外 DNS 服务器 202.115.39.9。未限定接口时，该服务器也走 utun4。用 \code{-ifscope en0} 核对指定接口的下一跳，再用 \code{ping -b en0} 将此次测试绑定到 Wi-Fi。
+\evfig[114mm]{remote}{指定 en0 后的路由、远端 ping 结果及网关缓存}
+\evfig[119mm]{headers5}{第 5 帧跨网段 Echo Request 的以太网与 IPv4 首部}
+\qa{思考题 10\quad 跨网段发送时，目的 IP 和目的 MAC 分别指向谁？}{%
+\F{headers5} 的 IPv4 首部把远端服务器 202.115.39.9 作为目的地址。该地址在本地子网外，因此本机依据\F{remote} 中的路由选择网关 10.135.135.254，再查找网关对应的缓存项。以太网首部的目的地址为 \code{74:08:aa:99:5c:16}，与网关在第 2 帧通告的 MAC 一致。网关收到这一帧后再转发其中的 IP 分组。\par
+逐帧核对抓包，第 5、7、9、11 帧的目的 MAC 均与网关缓存一致。\F{wire-list} 显示序号 0 至 3 的请求各有一帧对应应答。终端统计为发 4 收 4，平均往返时间 4.684\,ms。}}
+
+\summarypage{%
+\textbf{同网段通信。}首次访问 PC1 时，PC0 广播查询 192.168.1.2。Switch0 先从请求学到 Fa0/1，再从应答学到 Fa0/2。首个实际离开 PC0 的 ICMP 请求已能定向转发。第二轮访问保留了映射，四次回显均为 4\,ms。\par
+\textbf{跨网段通信。}PC0 和 Router0 分别在各自的局域网内解析下一跳。序号 10 的 Echo Request 经过路由器时，两端 MAC 地址同时改变，IP 地址保持不变，TTL 减 1。首次请求超时与路由器缺少 PC2 映射时的丢包记录相符。\par
+\textbf{真实网络。}在 Wi-Fi 抓包中，网关应答中的硬件地址与本机缓存一致。本机发往 202.115.39.9 的四个请求均以网关 MAC 为帧目的地址，且全部收到应答。仿真与实测共同验证了发送端按下一跳选择链路层目的地址。}{%
+观察交换机时，暂停的时机直接影响能得到的结论。若只看通信结束后的两条记录，就不能判断交换机是在 ARP 阶段还是收到 ICMP 后才学到主机地址。两次暂停的截图把新增表项分别对应到请求和应答，也解释了为什么首个 ICMP 帧已有明确的转发端口。\par
+分析首包超时时，我先核对网关是否收到请求，再检查出站第 2 层。Router0 的处理说明指出了丢包原因，后续请求的入站和出站标识则可以相互印证。这个结果只反映本次仿真设备在缓存未命中时的处理方式。\par
+仿真结束后，展开事件列表再次导致程序退出，故保留同屏时钟与逐步截图，配合 PDU 详情核对各轮事件。\par
+实测中，默认路由指向 Wi-Fi，但指定域名的查询结果走隧道。限定测试接口后，再对照抓包接口、ARP 应答和以太网目的地址，才能确认本机确实把远端分组交给了预期网关。}

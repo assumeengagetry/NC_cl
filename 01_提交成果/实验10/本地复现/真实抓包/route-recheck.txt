@@ -1,0 +1,22 @@
+$ date
+Tue Dec 15 11:12:05 CST 2026
+$ dig +short A cs.scu.edu.cn
+198.18.0.113
+$ route -n get 198.18.0.113
+   route to: 198.18.0.113
+destination: 128.0.0.0
+       mask: 128.0.0.0
+    gateway: 198.18.0.1
+  interface: utun4
+      flags: <UP,GATEWAY,DONE,STATIC,PRCLONING>
+ recvpipe  sendpipe  ssthresh  rtt,msec    rttvar  hopcount      mtu     expire
+       0         0         0         0         0         0      9000         0 
+$ route -n get 202.115.39.9
+   route to: 202.115.39.9
+destination: 128.0.0.0
+       mask: 128.0.0.0
+    gateway: 198.18.0.1
+  interface: utun4
+      flags: <UP,GATEWAY,DONE,STATIC,PRCLONING>
+ recvpipe  sendpipe  ssthresh  rtt,msec    rttvar  hopcount      mtu     expire
+       0         0         0         0         0         0      9000         0 

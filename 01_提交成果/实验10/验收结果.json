@@ -1,0 +1,44 @@
+{
+  "pages": 17,
+  "size_bp": [
+    522,
+    737
+  ],
+  "questions": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+  ],
+  "figures": 52,
+  "compiler": "Tectonic 0.17.0",
+  "independent_zip_rebuild_134dpi_identical": 17,
+  "files": {
+    "06_实验10_许盛凯_2024141460445.pdf": "b3d043ad75ac7ba2dfc58da2c35b23dd1a934355dceb86dbda277f969c3e4f9b",
+    "06_实验10_许盛凯_2024141460445_Overleaf.zip": "a9b937e6c9f99f3523915db3d9ae426564690941039df038c0e4b59669e68206",
+    "Overleaf源工程/preview.pdf": "b3d043ad75ac7ba2dfc58da2c35b23dd1a934355dceb86dbda277f969c3e4f9b",
+    "本地复现/原始截图与输出.zip": "aee61e060d49fb1adb99e41c364a37967a8ac662eab595c025bd7bb2ee0d675f",
+    "本地复现/PacketTracer/ARP10.pkt": "9d6e1c10bd9cd49fe595ce16355f8f6d69db1852c6f775a97e2ddadb02452675",
+    "本地复现/真实抓包/arp10.pcapng": "9bd27e7ccffef49ada7d54f6971019c17b598ccb7aa589c1114b6eb423f9eb61",
+    "本地复现/真实抓包/verification.json": "7a0d0c2c7c93fc4f91cd581eda246e557bc91d10b501cb3ce4cc33500e52384d",
+    "本地复现/复现实验.md": "a5c97f4b160010f4aec23572a27756967f4f7fc138f834cfe7e7a16282b6d7e2"
+  },
+  "evidence": {
+    "verified_source_screenshots": 74,
+    "archived_screenshots": 101,
+    "recreated_identical_figures": 52,
+    "verified_capture_frames": 12,
+    "capture_drops": 0,
+    "icmp_pairs": 5,
+    "arp_interval_ms": 10.876,
+    "pt_native_event_list": false,
+    "timeline": "根据同屏仿真时钟、逐步截图与 PDU 详情整理",
+    "headers": "Wireshark 报文列表与 TShark 原包解码"
+  }
+}
